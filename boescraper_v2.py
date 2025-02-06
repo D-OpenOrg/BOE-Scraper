@@ -49,7 +49,7 @@ def main():
         ###################################
         ###################################
         fecha_inicio = date(2024, 7, 1)
-        fecha_fin_max = date(2024, 7, 31)
+        fecha_fin_max = date(2024, 7, 2)
         paso = timedelta(days=7)
         ###################################
         ###################################
@@ -324,28 +324,42 @@ def extraer_datos_lote(driver, info_general, numero_lote):
     return datos
 
 def extraer_puja_final(driver, datos_subasta):
-    """Para subasta sin lotes."""
+    """Extrae la puja final basada en la estructura HTML proporcionada."""
     try:
-        tab_pujas = driver.find_element(By.LINK_TEXT, "Pujas")
+        # Intentar acceder a la pestaña de Pujas
+        tab_pujas = WebDriverWait(driver, 10).until(
+            EC.element_to_be_clickable((By.LINK_TEXT, "Pujas"))
+        )
         tab_pujas.click()
-        time.sleep(0.5)
-
+        
+        # Localizar el importe usando el nuevo selector
         try:
-            tabla_pujas = driver.find_element(By.CSS_SELECTOR, "#idBloqueDatos8 table")
-            filas = tabla_pujas.find_elements(By.TAG_NAME, "tr")
-            for f in filas:
-                celdas = f.find_elements(By.TAG_NAME, "td")
-                if len(celdas) == 2:
-                    lote_txt = celdas[0].text.strip()
-                    puja_txt = celdas[1].text.strip()
-                    datos_subasta[f"Puja_{lote_txt}"] = puja_txt
-        except NoSuchElementException:
-            logger.info("No se encontró la tabla de pujas #idBloqueDatos8 (subasta sin lotes).")
+            # Primero buscar el contenedor por ID (notar posible typo en el HTML)
+            contenedor_puja = WebDriverWait(driver, 3).until(
+                EC.presence_of_element_located((By.XPATH, "//div[contains(@id, 'BloqueDatos8') or contains(@id, 'Bloguebatos8')]"))
+            )
+            
+            # Extraer directamente el valor de la etiqueta <strong>
+            importe = contenedor_puja.find_element(By.CSS_SELECTOR, "strong.destaca").text.strip()
+            datos_subasta["Puja_Final"] = importe.split("=")[0].strip()  # Eliminar "$0" si existe
+            
+        except Exception as e:
+            logger.warning(f"Fallo en selector principal: {str(e)}")
+            # Método alternativo por texto
+            try:
+                importe = driver.find_element(
+                    By.XPATH, 
+                    "//h4[contains(., 'Puja máxima')]/following::strong[@class='destaca']"
+                ).text.strip()
+                datos_subasta["Puja_Final"] = importe
+            except:
+                datos_subasta["Puja_Final"] = "No disponible"
 
     except NoSuchElementException:
-        logger.info("No hay pestaña 'Pujas' (en esta subasta).")
+        datos_subasta["Puja_Final"] = "Sin pestaña Pujas"
     except Exception as e:
-        logger.warning(f"Error al extraer puja final global: {e}")
+        logger.error(f"Error crítico: {str(e)}")
+        datos_subasta["Puja_Final"] = "Error"
 
 def extraer_puja_final_lote(driver, datos_lote, numero_lote):
     """Filtra la puja correspondiente a 'numero_lote'."""
