@@ -112,316 +112,240 @@ def main():
     finally:
         driver.quit()
 
-def extraer_subastas_de_resultados(driver):
-    """
-    Recorre la página de 'Resultados' y su paginación,
-    extrayendo TODAS las subastas sin límite.
-    """
+def extraer_subastas_de_resultados(driver, max_pendientes):
     resultados = []
     while True:
-        # Obtener enlaces de las subastas en la página actual
         enlaces = obtener_enlaces_subastas(driver)
-        logger.info(f"Encontradas {len(enlaces)} subastas en esta página.")
+        logger.info(f"Subastas encontradas: {len(enlaces)}")
 
         for i, link in enumerate(enlaces, start=1):
-            logger.info(f"Procesando subasta {i} / {len(enlaces)} en la página actual")
+            if len(resultados) >= max_pendientes: break
+
             try:
                 driver.get(link)
-                time.sleep(0.5)
+                time.sleep(1)
                 data_sub = extraer_datos_subasta(driver)
+                
                 if data_sub:
-                    # Si es una subasta con varios lotes => data_sub es una lista
-                    # Si es una subasta normal => data_sub es un dict
                     if isinstance(data_sub, list):
-                        resultados.extend(data_sub)
+                        for d in data_sub[:max_pendientes - len(resultados)]:
+                            resultados.append(d)
                     else:
                         resultados.append(data_sub)
 
-                # Volver atrás para seguir con la lista
+                logger.info(f"Datos subasta {i}: {data_sub}")
                 driver.back()
-                time.sleep(0.5)
+                time.sleep(1)
+                
             except Exception as ex:
-                logger.error(f"Error procesando subasta {i}: {ex}")
-                try:
-                    driver.back()
-                except:
-                    pass
-                time.sleep(0.5)
+                logger.error(f"Error en subasta {i}: {ex}")
+                try: driver.back()
+                except: pass
 
-        # Pasar a la siguiente página (si existe)
-        if not ir_a_siguiente_pagina(driver):
+        if len(resultados) >= max_pendientes or not ir_a_siguiente_pagina(driver):
             break
 
     return resultados
 
 def obtener_enlaces_subastas(driver):
-    """
-    Localiza enlaces de subastas en la página de resultados.
-    Basado en tu HTML: <li class="resultado-busqueda"> <a class="resultado-busqueda-link-defecto">
-    """
-    res = []
-    elems = driver.find_elements(By.CSS_SELECTOR, "li.resultado-busqueda a.resultado-busqueda-link-defecto")
-    for e in elems:
-        href = e.get_attribute("href")
-        if href:
-            res.append(href)
-    return res
+    return [e.get_attribute("href") for e in driver.find_elements(
+        By.CSS_SELECTOR, "li.resultado-busqueda a.resultado-busqueda-link-defecto") if e.get_attribute("href")]
 
 def ir_a_siguiente_pagina(driver):
-    """
-    Clic en "Pág. siguiente" si existe (li[@class='paginaSig']/a).
-    Devuelve True si se pulsó, False si no existe.
-    """
     try:
-        boton_siguiente = driver.find_element(By.XPATH, "//li[@class='paginaSig']/a")
-        boton_siguiente.click()
+        driver.find_element(By.XPATH, "//li[@class='paginaSig']/a").click()
         time.sleep(0.5)
         return True
     except NoSuchElementException:
-        logger.info("No hay más páginas (no se encontró 'Pág. siguiente').")
+        logger.info("Fin de páginas")
         return False
     except Exception as e:
-        logger.warning(f"Problema al pulsar en 'Pág. siguiente': {e}")
+        logger.warning(f"Error paginación: {e}")
         return False
 
 def extraer_datos_subasta(driver):
-    """
-    Desde la página de detalle:
-      - Lee la 'Información general' (#idBloqueDatos1).
-      - Si hay pestaña 'Lotes', recorre cada lote.
-      - Si no hay 'Lotes', pasa a 'Bienes'.
-      - Pestaña 'Pujas' (opcional).
-    Devuelve dict (1 subasta) o lista (varios lotes).
-    """
-    time.sleep(0.5)
-    datos_subasta = {}
-
     try:
-        WebDriverWait(driver, 10).until(
-            EC.presence_of_element_located((By.ID, "idBloqueDatos1"))
-        )
-    except TimeoutException:
-        logger.error("No se pudo cargar #idBloqueDatos1.")
-        return None
-
-    # 1) Información general
-    try:
+        datos_base = {}
         tabla_info = driver.find_element(By.CSS_SELECTOR, "#idBloqueDatos1 table")
-        filas = tabla_info.find_elements(By.TAG_NAME, "tr")
-        for fila in filas:
+        for fila in tabla_info.find_elements(By.TAG_NAME, "tr"):
             try:
                 th = fila.find_element(By.TAG_NAME, "th").text.strip()
                 td = fila.find_element(By.TAG_NAME, "td").text.strip()
-                datos_subasta[th] = td
-            except:
-                pass
-    except NoSuchElementException:
-        logger.warning("No se encontró la tabla de info general en #idBloqueDatos1.")
-
-    # 2) Pestaña "Lotes" o "Bienes"
-    try:
-        tab_lotes = driver.find_element(By.LINK_TEXT, "Lotes")
-        tab_lotes.click()
-        time.sleep(0.5)
-        return extraer_lotes(driver, datos_subasta)
-    except NoSuchElementException:
-        # Si no hay lotes, probamos 'Bienes'
-        pass
-
-    try:
-        tab_bienes = WebDriverWait(driver, 3).until(
-            EC.element_to_be_clickable((By.LINK_TEXT, "Bienes"))
-        )
-        tab_bienes.click()
-        time.sleep(0.5)
+                datos_base[th] = td
+            except: continue
 
         try:
-            WebDriverWait(driver, 5).until(
-                EC.presence_of_element_located((By.ID, "idBloqueDatos3"))
-            )
-            tabla_bienes = driver.find_element(By.CSS_SELECTOR, "#idBloqueDatos3 table")
-            filas_bienes = tabla_bienes.find_elements(By.TAG_NAME, "tr")
-            for fila in filas_bienes:
-                try:
-                    th = fila.find_element(By.TAG_NAME, "th").text.strip()
-                    td = fila.find_element(By.TAG_NAME, "td").text.strip()
-                    datos_subasta[th] = td
-                except:
-                    pass
+            driver.find_element(By.LINK_TEXT, "Lotes").click()
+            time.sleep(1)
+            return extraer_lotes(driver, datos_base)
         except NoSuchElementException:
-            logger.warning("No se encontró la tabla de bienes en #idBloqueDatos3.")
+            try:
+                driver.find_element(By.LINK_TEXT, "Bienes").click()
+                time.sleep(0.5)
+                tabla_bienes = driver.find_element(By.CSS_SELECTOR, "#idBloqueDatos3 table")
+                for fila in tabla_bienes.find_elements(By.TAG_NAME, "tr"):
+                    try:
+                        th = fila.find_element(By.TAG_NAME, "th").text.strip()
+                        td = fila.find_element(By.TAG_NAME, "td").text.strip()
+                        datos_base[th] = td
+                    except: continue
+            except: pass
+
+            extraer_puja_final(driver, datos_base)
+            return datos_base
+
     except Exception as e:
-        logger.warning(f"No se pudo abrir pestaña 'Bienes': {e}")
+        logger.error(f"Error extracción subasta: {e}")
+        return None
 
-    # 3) Pujas finales (solo si subasta sin lotes)
-    extraer_puja_final(driver, datos_subasta)
+def extraer_lotes(driver, datos_base):
+    lotes = []
+    enlaces = [e.get_attribute("href") for e in driver.find_elements(
+        By.CSS_SELECTOR, "ul.navlistver li a") if e.get_attribute("href")]
 
-    return datos_subasta
-
-def extraer_lotes(driver, info_general):
-    resultados_lotes = []
-
-    lotes_elems = driver.find_elements(By.CSS_SELECTOR, "ul.navlistver li a")
-    lotes_hrefs = []
-    for elem in lotes_elems:
-        href = elem.get_attribute("href")
-        if href:
-            lotes_hrefs.append(href)
-
-    for index, url_lote in enumerate(lotes_hrefs, start=1):
+    for idx, url in enumerate(enlaces, 1):
         try:
-            driver.get(url_lote)
+            driver.get(url)
             time.sleep(0.5)
-
-            datos_lote = extraer_datos_lote(driver, info_general, index)
-            datos_lote["Lote"] = index
-            resultados_lotes.append(datos_lote)
-        except Exception as ex:
-            logger.warning(f"No se pudo procesar el Lote {index} con URL={url_lote}: {ex}")
-
-    return resultados_lotes
-
-def extraer_datos_lote(driver, info_general, numero_lote):
-    datos = dict(info_general)
-
-    # Datos relacionados con la subasta del lote
-    try:
-        tabla_rel = driver.find_element(
-            By.XPATH, 
-            "//h3[contains(text(),'Datos relacionados con la subasta del lote')]/following-sibling::table"
-        )
-        filas = tabla_rel.find_elements(By.TAG_NAME, "tr")
-        for f in filas:
-            try:
-                th = f.find_element(By.TAG_NAME, "th").text.strip()
-                td = f.find_element(By.TAG_NAME, "td").text.strip()
-                datos[th] = td
-            except:
-                pass
-    except NoSuchElementException:
-        logger.info("No se encontró la tabla 'Datos relacionados con la subasta del lote'.")
-
-    # Datos del bien subastado
-    try:
-        tabla_bien = driver.find_element(
-            By.XPATH,
-            "//h3[contains(text(),'Datos del bien subastado')]/following-sibling::table"
-        )
-        filas_bien = tabla_bien.find_elements(By.TAG_NAME, "tr")
-        for f in filas_bien:
-            try:
-                th = f.find_element(By.TAG_NAME, "th").text.strip()
-                td = f.find_element(By.TAG_NAME, "td").text.strip()
-                datos[th] = td
-            except:
-                pass
-    except NoSuchElementException:
-        logger.info("No se encontró la tabla 'Datos del bien subastado'.")
-
-    # Pujas de este lote
-    extraer_puja_final_lote(driver, datos, numero_lote)
-
-    return datos
-
-def extraer_puja_final(driver, datos_subasta):
-    """Extrae la puja final basada en la estructura HTML proporcionada."""
-    try:
-        # Intentar acceder a la pestaña de Pujas
-        tab_pujas = WebDriverWait(driver, 10).until(
-            EC.element_to_be_clickable((By.LINK_TEXT, "Pujas"))
-        )
-        tab_pujas.click()
-        
-        # Localizar el importe usando el nuevo selector
-        try:
-            # Primero buscar el contenedor por ID (notar posible typo en el HTML)
-            contenedor_puja = WebDriverWait(driver, 3).until(
-                EC.presence_of_element_located((By.XPATH, "//div[contains(@id, 'BloqueDatos8') or contains(@id, 'Bloguebatos8')]"))
-            )
-            
-            # Extraer directamente el valor de la etiqueta <strong>
-            importe = contenedor_puja.find_element(By.CSS_SELECTOR, "strong.destaca").text.strip()
-            datos_subasta["Puja_Final"] = importe.split("=")[0].strip()  # Eliminar "$0" si existe
-            
+            lote_data = extraer_datos_lote(driver, datos_base.copy(), idx)
+            lotes.append(lote_data)
         except Exception as e:
-            logger.warning(f"Fallo en selector principal: {str(e)}")
-            # Método alternativo por texto
+            logger.error(f"Error lote {idx}: {e}")
+
+    return lotes
+
+def extraer_datos_lote(driver, datos_base, num_lote):
+    # Asignamos el número de lote
+    datos_base["Lote"] = num_lote
+
+    # Definimos un diccionario para mapear las claves obtenidas a las que queremos usar
+    mapeo_campos = {
+        "IDUFIR": "IDUFIR",
+        "Referencia catastral": "Referencia Catastral",
+        "Dirección": "Dirección",
+        "Código Postal": "Código Postal",
+        "Localidad": "Localidad",
+        "Provincia": "Provincia",
+        "Vivienda habitual": "Vivienda Habitual",
+        "Situación posesoria": "Situación Posesoria",
+        "Visitable": "Visitable",
+        "Cargas": "Cargas",
+        "Valor Subasta": "Valor Subasta",
+        "Valor de subasta": "Valor Subasta",
+        "Valor Tasación": "Valor Tasación",
+        "Valor de tasación": "Valor Tasación",
+        "Importe del Depósito": "Depósito",
+        "Puja Mínima": "Puja Mínima",
+        "Descripción": "Descripción"
+    }
+
+    # --- Extraer datos de la sección "Datos relacionados con la subasta del lote" ---
+    try:
+        tabla_subasta = WebDriverWait(driver, 5).until(
+            EC.presence_of_element_located(
+                (By.XPATH, f"//h3[contains(text(), 'Datos relacionados con la subasta del lote {num_lote}')]/following-sibling::table[1]")
+            )
+        )
+        for fila in tabla_subasta.find_elements(By.TAG_NAME, "tr"):
+            try:
+                clave = fila.find_element(By.TAG_NAME, "th").text.strip()
+                valor = fila.find_element(By.TAG_NAME, "td").text.strip()
+                # Se guarda el valor usando el mapeo (o la clave original si no está mapeada)
+                datos_base[mapeo_campos.get(clave, clave)] = valor
+            except Exception as e:
+                logger.warning(f"Error extrayendo fila en tabla subasta: {e}")
+    except Exception as e:
+        logger.warning(f"No se encontraron datos de subasta para el lote {num_lote}: {e}")
+
+    # --- Extraer datos de la sección "Datos del bien subastado" ---
+    try:
+        seccion_bien = WebDriverWait(driver, 5).until(
+            EC.presence_of_element_located(
+                (By.XPATH, "//h3[contains(text(), 'Datos del bien subastado')]/following-sibling::div[1]")
+            )
+        )
+        tabla_bien = seccion_bien.find_element(By.TAG_NAME, "table")
+        for fila in tabla_bien.find_elements(By.TAG_NAME, "tr"):
+            try:
+                clave = fila.find_element(By.TAG_NAME, "th").text.strip()
+                valor = fila.find_element(By.TAG_NAME, "td").text.strip()
+                datos_base[mapeo_campos.get(clave, clave)] = valor
+            except Exception as e:
+                logger.warning(f"Error extrayendo fila en tabla bien: {e}")
+    except Exception as e:
+        logger.warning(f"No se encontraron datos del bien para el lote {num_lote}: {e}")
+
+    # Extraer la puja final (u otros datos adicionales) para el lote
+    extraer_puja_final_lote(driver, datos_base, num_lote)
+    return datos_base
+
+
+def extraer_puja_final(driver, datos):
+    try:
+        WebDriverWait(driver, 10).until(
+            EC.element_to_be_clickable((By.LINK_TEXT, "Pujas"))).click()
+        
+        try:
+            contenedor = WebDriverWait(driver, 5).until(
+                EC.presence_of_element_located((By.XPATH, "//div[contains(@id, 'BloqueDatos8')]")))
+            importe = contenedor.find_element(By.CSS_SELECTOR, "strong.destaca").text.split("=")[0].strip()
+            datos["Puja Final"] = importe
+        except:
             try:
                 importe = driver.find_element(
-                    By.XPATH, 
-                    "//h4[contains(., 'Puja máxima')]/following::strong[@class='destaca']"
-                ).text.strip()
-                datos_subasta["Puja_Final"] = importe
+                    By.XPATH, "//h4[contains(., 'Puja máxima')]/following::strong").text.strip()
+                datos["Puja Final"] = importe
             except:
-                datos_subasta["Puja_Final"] = "No disponible"
+                datos["Puja Final"] = "No disponible"
 
-    except NoSuchElementException:
-        datos_subasta["Puja_Final"] = "Sin pestaña Pujas"
     except Exception as e:
-        logger.error(f"Error crítico: {str(e)}")
-        datos_subasta["Puja_Final"] = "Error"
+        logger.error(f"Error pestaña Pujas: {e}")
+        datos["Puja Final"] = "Error"
 
-def extraer_puja_final_lote(driver, datos_lote, numero_lote):
-    """Filtra la puja correspondiente a 'numero_lote'."""
+def extraer_puja_final_lote(driver, datos, num_lote):
     try:
-        tab_pujas = driver.find_element(By.LINK_TEXT, "Pujas")
-        tab_pujas.click()
-        time.sleep(0.5)
+        WebDriverWait(driver, 3).until(
+            EC.element_to_be_clickable((By.LINK_TEXT, "Pujas"))).click()
+        
+        tabla_pujas = WebDriverWait(driver, 3).until(
+            EC.presence_of_element_located((By.CSS_SELECTOR, "#idBloqueDatos8 table"))
+        )
+        
+        for fila in tabla_pujas.find_elements(By.TAG_NAME, "tr"):
+            celdas = fila.find_elements(By.TAG_NAME, "td")
+            if len(celdas) >= 2 and celdas[0].text.strip() == str(num_lote):
+                datos["Puja Final"] = celdas[1].text.strip()
+                break
 
-        try:
-            tabla_pujas = driver.find_element(By.CSS_SELECTOR, "#idBloqueDatos8 table")
-            filas = tabla_pujas.find_elements(By.TAG_NAME, "tr")
-            for f in filas:
-                celdas = f.find_elements(By.TAG_NAME, "td")
-                if len(celdas) == 2:
-                    lote_txt = celdas[0].text.strip()
-                    puja_txt = celdas[1].text.strip()
-
-                    # Si coincide con numero_lote, guardamos en 'Puja'
-                    if lote_txt.isdigit() and int(lote_txt) == numero_lote:
-                        datos_lote["Puja"] = puja_txt
-                        break
-
-        except NoSuchElementException:
-            logger.info("No se encontró la tabla de pujas en #idBloqueDatos8 (lotes).")
-
-    except NoSuchElementException:
-        logger.info("No hay pestaña 'Pujas' en subasta-lotes.")
     except Exception as e:
-        logger.warning(f"Error al extraer puja final de un lote: {e}")
+        logger.warning(f"No se pudo extraer puja para el lote {num_lote}: {str(e)}")
+        datos["Puja Final"] = "No disponible"
 
 def guardar_csv(data, nombre_csv):
     if not data:
-        logger.warning("No hay datos para guardar en CSV (lista vacía).")
+        logger.warning("Sin datos para CSV")
         return
+
+    campos_requeridos = [
+        "Número de subasta", "Lote", "Descripción", 
+        "IDUFIR", "Referencia Catastral", "Puja Final"
+    ]
+    
+    # Normalizar datos faltantes
+    for item in data:
+        for campo in campos_requeridos:
+            if campo not in item:
+                item[campo] = "N/A"
+
     df = pd.DataFrame(data)
-
-    carpeta_script = os.path.dirname(os.path.abspath(__file__))
-    ruta_salida = os.path.join(carpeta_script, nombre_csv)
-
-    if os.path.exists(ruta_salida):
-        df.to_csv(
-            ruta_salida,
-            mode='a',
-            index=False,
-            encoding='utf-8-sig',
-            sep=';',
-            quotechar='"',
-            quoting=csv.QUOTE_ALL
-        )
-        logger.info(f"Datos guardados en el archivo existente '{nombre_csv}'")
+    ruta = os.path.join(os.path.dirname(__file__), nombre_csv)
+    
+    if os.path.exists(ruta):
+        df.to_csv(ruta, mode='a', index=False, sep=';', encoding='utf-8-sig', header=False)
     else:
-        df.to_csv(
-            ruta_salida,
-            index=False,
-            encoding='utf-8-sig',
-            sep=';',
-            quotechar='"',
-            quoting=csv.QUOTE_ALL
-        )
-        logger.info(f"Datos guardados en '{nombre_csv}'")
+        df.to_csv(ruta, index=False, sep=';', encoding='utf-8-sig')
 
-    logger.info(f"Datos guardados en '{nombre_csv}'")
+    logger.info(f"CSV guardado: {ruta}")
 
 if __name__ == "__main__":
     main()
