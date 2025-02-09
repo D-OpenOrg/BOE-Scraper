@@ -183,46 +183,70 @@ def extraer_lotes(driver, datos_base):
     return lotes
 
 def extraer_datos_lote(driver, datos_base, num_lote):
+    # Asignamos el número de lote
     datos_base["Lote"] = num_lote
 
-    # Normalización de campos clave
+    # Definimos un diccionario para mapear las claves obtenidas a las que queremos usar
     mapeo_campos = {
         "IDUFIR": "IDUFIR",
         "Referencia catastral": "Referencia Catastral",
-        "Descripción del bien": "Descripción",
-        "Puja más alta": "Puja Final"
+        "Dirección": "Dirección",
+        "Código Postal": "Código Postal",
+        "Localidad": "Localidad",
+        "Provincia": "Provincia",
+        "Vivienda habitual": "Vivienda Habitual",
+        "Situación posesoria": "Situación Posesoria",
+        "Visitable": "Visitable",
+        "Cargas": "Cargas",
+        "Valor Subasta": "Valor Subasta",
+        "Valor de subasta": "Valor Subasta",
+        "Valor Tasación": "Valor Tasación",
+        "Valor de tasación": "Valor Tasación",
+        "Importe del Depósito": "Depósito",
+        "Puja Mínima": "Puja Mínima",
+        "Descripción": "Descripción"
     }
 
+    # --- Extraer datos de la sección "Datos relacionados con la subasta del lote" ---
     try:
-        tabla_rel = driver.find_element(
-            By.XPATH, "//h3[contains(., 'Datos relacionados')]/following-sibling::table")
-        for fila in tabla_rel.find_elements(By.TAG_NAME, "tr"):
+        tabla_subasta = WebDriverWait(driver, 5).until(
+            EC.presence_of_element_located(
+                (By.XPATH, f"//h3[contains(text(), 'Datos relacionados con la subasta del lote {num_lote}')]/following-sibling::table[1]")
+            )
+        )
+        for fila in tabla_subasta.find_elements(By.TAG_NAME, "tr"):
             try:
-                clave = fila.find_element(By.TAG_NAME, "th").text.strip().replace(":", "")
+                clave = fila.find_element(By.TAG_NAME, "th").text.strip()
                 valor = fila.find_element(By.TAG_NAME, "td").text.strip()
+                # Se guarda el valor usando el mapeo (o la clave original si no está mapeada)
                 datos_base[mapeo_campos.get(clave, clave)] = valor
-            except: pass
-    except NoSuchElementException:
-        logger.info("No se encontró tabla de datos relacionados")
+            except Exception as e:
+                logger.warning(f"Error extrayendo fila en tabla subasta: {e}")
+    except Exception as e:
+        logger.warning(f"No se encontraron datos de subasta para el lote {num_lote}: {e}")
 
+    # --- Extraer datos de la sección "Datos del bien subastado" ---
     try:
-        tabla_bien = driver.find_element(
-            By.XPATH, "//h3[contains(., 'Datos del bien')]/following-sibling::table")
+        seccion_bien = WebDriverWait(driver, 5).until(
+            EC.presence_of_element_located(
+                (By.XPATH, "//h3[contains(text(), 'Datos del bien subastado')]/following-sibling::div[1]")
+            )
+        )
+        tabla_bien = seccion_bien.find_element(By.TAG_NAME, "table")
         for fila in tabla_bien.find_elements(By.TAG_NAME, "tr"):
             try:
-                celdas = fila.find_elements(By.TAG_NAME, "td")
-                if len(celdas) == 1:
-                    datos_base["Descripción"] = celdas[0].text.strip()
-                elif len(celdas) == 2:
-                    clave = fila.find_element(By.TAG_NAME, "th").text.strip().replace(":", "")
-                    valor = fila.find_element(By.TAG_NAME, "td").text.strip()
-                    datos_base[mapeo_campos.get(clave, clave)] = valor
-            except: pass
-    except NoSuchElementException:
-        logger.info("No se encontró tabla de datos del bien")
+                clave = fila.find_element(By.TAG_NAME, "th").text.strip()
+                valor = fila.find_element(By.TAG_NAME, "td").text.strip()
+                datos_base[mapeo_campos.get(clave, clave)] = valor
+            except Exception as e:
+                logger.warning(f"Error extrayendo fila en tabla bien: {e}")
+    except Exception as e:
+        logger.warning(f"No se encontraron datos del bien para el lote {num_lote}: {e}")
 
+    # Extraer la puja final (u otros datos adicionales) para el lote
     extraer_puja_final_lote(driver, datos_base, num_lote)
     return datos_base
+
 
 def extraer_puja_final(driver, datos):
     try:
@@ -248,16 +272,22 @@ def extraer_puja_final(driver, datos):
 
 def extraer_puja_final_lote(driver, datos, num_lote):
     try:
-        driver.find_element(By.LINK_TEXT, "Pujas").click()
-        time.sleep(0.5)
-        tabla = driver.find_element(By.CSS_SELECTOR, "#idBloqueDatos8 table")
-        for fila in tabla.find_elements(By.TAG_NAME, "tr"):
+        WebDriverWait(driver, 3).until(
+            EC.element_to_be_clickable((By.LINK_TEXT, "Pujas"))).click()
+        
+        tabla_pujas = WebDriverWait(driver, 3).until(
+            EC.presence_of_element_located((By.CSS_SELECTOR, "#idBloqueDatos8 table"))
+        )
+        
+        for fila in tabla_pujas.find_elements(By.TAG_NAME, "tr"):
             celdas = fila.find_elements(By.TAG_NAME, "td")
-            if len(celdas) == 2 and celdas[0].text.strip() == str(num_lote):
-                datos["Puja"] = celdas[1].text.strip()
+            if len(celdas) >= 2 and celdas[0].text.strip() == str(num_lote):
+                datos["Puja Final"] = celdas[1].text.strip()
                 break
+
     except Exception as e:
-        logger.warning(f"Error pujas lote {num_lote}: {e}")
+        logger.warning(f"No se pudo extraer puja para el lote {num_lote}: {str(e)}")
+        datos["Puja Final"] = "No disponible"
 
 def guardar_csv(data, nombre_csv):
     if not data:
