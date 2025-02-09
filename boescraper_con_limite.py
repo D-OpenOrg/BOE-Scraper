@@ -39,7 +39,7 @@ def main():
             logger.info(f"Buscando subastas entre {actual} y {fin_rango}...")
 
             driver.get(URL_BUSQUEDA_AVANZADA)
-            time.sleep(2)
+            #time.sleep(0.1)
 
             try:
                 campo_desde = driver.find_element(By.ID, "desdeFP")
@@ -58,7 +58,7 @@ def main():
 
             try:
                 driver.find_element(By.CSS_SELECTOR, "input[value='Buscar']").click()
-                time.sleep(2)
+                #time.sleep(0.1)
             except Exception as e:
                 logger.error(f"Error al buscar: {e}")
                 actual = fin_rango + timedelta(days=1)
@@ -91,7 +91,7 @@ def extraer_subastas_de_resultados(driver, max_pendientes):
 
             try:
                 driver.get(link)
-                time.sleep(1)
+                #time.sleep(0.1)
                 data_sub = extraer_datos_subasta(driver)
                 
                 if data_sub:
@@ -103,7 +103,7 @@ def extraer_subastas_de_resultados(driver, max_pendientes):
 
                 logger.info(f"Datos subasta {i}: {data_sub}")
                 driver.back()
-                time.sleep(1)
+                #time.sleep(0.1)
                 
             except Exception as ex:
                 logger.error(f"Error en subasta {i}: {ex}")
@@ -122,7 +122,7 @@ def obtener_enlaces_subastas(driver):
 def ir_a_siguiente_pagina(driver):
     try:
         driver.find_element(By.XPATH, "//li[@class='paginaSig']/a").click()
-        time.sleep(0.5)
+        #time.sleep(0.1)
         return True
     except NoSuchElementException:
         logger.info("Fin de páginas")
@@ -144,12 +144,12 @@ def extraer_datos_subasta(driver):
 
         try:
             driver.find_element(By.LINK_TEXT, "Lotes").click()
-            time.sleep(1)
+            #time.sleep(0.1)
             return extraer_lotes(driver, datos_base)
         except NoSuchElementException:
             try:
                 driver.find_element(By.LINK_TEXT, "Bienes").click()
-                time.sleep(0.5)
+                #time.sleep(0.1)
                 tabla_bienes = driver.find_element(By.CSS_SELECTOR, "#idBloqueDatos3 table")
                 for fila in tabla_bienes.find_elements(By.TAG_NAME, "tr"):
                     try:
@@ -174,7 +174,7 @@ def extraer_lotes(driver, datos_base):
     for idx, url in enumerate(enlaces, 1):
         try:
             driver.get(url)
-            time.sleep(0.5)
+            #time.sleep(0.1)
             lote_data = extraer_datos_lote(driver, datos_base.copy(), idx)
             lotes.append(lote_data)
         except Exception as e:
