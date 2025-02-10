@@ -29,7 +29,7 @@ def main():
     driver = init_driver()
     try:
         resultados = []
-        fecha_inicio = date(2024, 12, 1)
+        fecha_inicio = date(2024, 11, 1)
         fecha_fin_max = date(2024, 12, 31)
         paso = timedelta(days=7)
         actual = fecha_inicio
@@ -101,7 +101,6 @@ def extraer_subastas_de_resultados(driver, max_pendientes):
                     else:
                         resultados.append(data_sub)
 
-                logger.info(f"Datos subasta {i}: {data_sub}")
                 driver.back()
                 #time.sleep(0.1)
                 
@@ -209,7 +208,7 @@ def extraer_datos_lote(driver, datos_base, num_lote):
 
     # --- Extraer datos de la sección "Datos relacionados con la subasta del lote" ---
     try:
-        tabla_subasta = WebDriverWait(driver, 5).until(
+        tabla_subasta = WebDriverWait(driver, 1).until(
             EC.presence_of_element_located(
                 (By.XPATH, f"//h3[contains(text(), 'Datos relacionados con la subasta del lote {num_lote}')]/following-sibling::table[1]")
             )
@@ -227,7 +226,7 @@ def extraer_datos_lote(driver, datos_base, num_lote):
 
     # --- Extraer datos de la sección "Datos del bien subastado" ---
     try:
-        seccion_bien = WebDriverWait(driver, 5).until(
+        seccion_bien = WebDriverWait(driver, 1).until(
             EC.presence_of_element_located(
                 (By.XPATH, "//h3[contains(text(), 'Datos del bien subastado')]/following-sibling::div[1]")
             )
@@ -250,11 +249,11 @@ def extraer_datos_lote(driver, datos_base, num_lote):
 
 def extraer_puja_final(driver, datos):
     try:
-        WebDriverWait(driver, 10).until(
+        WebDriverWait(driver, 1).until(
             EC.element_to_be_clickable((By.LINK_TEXT, "Pujas"))).click()
         
         try:
-            contenedor = WebDriverWait(driver, 5).until(
+            contenedor = WebDriverWait(driver, 1).until(
                 EC.presence_of_element_located((By.XPATH, "//div[contains(@id, 'BloqueDatos8')]")))
             importe = contenedor.find_element(By.CSS_SELECTOR, "strong.destaca").text.split("=")[0].strip()
             datos["Puja Final"] = importe
@@ -272,10 +271,10 @@ def extraer_puja_final(driver, datos):
 
 def extraer_puja_final_lote(driver, datos, num_lote):
     try:
-        WebDriverWait(driver, 3).until(
+        WebDriverWait(driver, 1).until(
             EC.element_to_be_clickable((By.LINK_TEXT, "Pujas"))).click()
         
-        tabla_pujas = WebDriverWait(driver, 3).until(
+        tabla_pujas = WebDriverWait(driver, 1).until(
             EC.presence_of_element_located((By.CSS_SELECTOR, "#idBloqueDatos8 table"))
         )
         
