@@ -48,8 +48,8 @@ def main():
         ###################################
         ###################################
         ###################################
-        fecha_inicio = date(2024, 5, 1)
-        fecha_fin_max = date(2024, 6, 30)
+        fecha_inicio = date(2023, 1, 1)
+        fecha_fin_max = date(2023, 3, 31)
         paso = timedelta(days=7)
         ###################################
         ###################################
@@ -105,7 +105,7 @@ def main():
             actual = fin_rango + timedelta(days=1)
 
         # 6) Al final, guardamos en CSV
-        guardar_csv(resultados, "subastas_2024.csv")
+        guardar_csv(resultados, "subastas_2023.csv")
 
     except Exception as e:
         logger.error(f"Error global: {e}")
