@@ -126,7 +126,7 @@ class TestFormatearMonetario:
                 .str.replace(r'\.', '', regex=True)
                 .str.replace(r',', '.', regex=True)
                 .str.replace(r' €', '', regex=True)
-                .astype(float, errors='ignore')
+                .pipe(lambda s: pd.to_numeric(s, errors='coerce'))
             )
         serie = pd.Series(["1.234,56 €", "500,00 €"])
         result = formatear_monetario(serie)

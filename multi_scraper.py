@@ -488,7 +488,7 @@ def main():
     parser.add_argument("--fecha-inicio", default="2022-01-01", help="Fecha de inicio (YYYY-MM-DD)")
     parser.add_argument("--fecha-fin", default="2022-03-31", help="Fecha de fin (YYYY-MM-DD)")
     parser.add_argument("--output", default="subastas_2022.csv", help="Fichero CSV de salida")
-    parser.add_argument("--headless", action="store_true", default=True,
+    parser.add_argument("--headless", action="store_true",
                         help="Ejecutar Chrome en modo headless (por defecto: activado)")
     parser.add_argument("--no-headless", dest="headless", action="store_false",
                         help="Desactivar modo headless")
