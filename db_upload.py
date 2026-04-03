@@ -10,7 +10,9 @@ logger = logging.getLogger(__name__)
 
 def upload_to_db(df: pd.DataFrame, db_path: str, table_name: str, if_exists: str = "append") -> int:
     """Upload a DataFrame to a SQLite database table. Returns the number of rows inserted."""
-    os.makedirs(os.path.dirname(os.path.abspath(db_path)), exist_ok=True)
+    db_dir = os.path.dirname(os.path.abspath(db_path))
+    if db_dir:
+        os.makedirs(db_dir, exist_ok=True)
     with sqlite3.connect(db_path) as conn:
         df.to_sql(table_name, conn, if_exists=if_exists, index=False)
     rows = len(df)
