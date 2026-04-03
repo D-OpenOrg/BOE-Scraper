@@ -29,42 +29,33 @@ logger = logging.getLogger(__name__)
 # URL de la búsqueda avanzada de subastas
 URL_BUSQUEDA_AVANZADA = "https://subastas.boe.es/subastas_ava.php"
 
-def parse_args():
-    parser = argparse.ArgumentParser(description="Extractor mejorado de subastas del BOE.")
-    parser.add_argument("--start-date", default="2023-01-01",
-                        help="Fecha de inicio del rango (YYYY-MM-DD). Por defecto: 2023-01-01")
-    parser.add_argument("--end-date", default="2023-03-31",
-                        help="Fecha de fin del rango (YYYY-MM-DD). Por defecto: 2023-03-31")
-    parser.add_argument("--output", default="subastas_2023.csv",
-                        help="Nombre del fichero CSV de salida. Por defecto: subastas_2023.csv")
-    parser.add_argument("--no-headless", action="store_true",
-                        help="Deshabilitar modo headless (muestra la ventana del navegador).")
-    return parser.parse_args()
-
-def init_driver(headless=True):
+def init_driver(headless=False):
     """Inicializa el navegador con las opciones adecuadas."""
     options = webdriver.ChromeOptions()
     options.add_argument('--start-maximized')
     if headless:
-        options.add_argument('--headless')
-        options.add_argument('--disable-gpu')
+        options.add_argument('--headless=new')
         options.add_argument('--no-sandbox')
+        options.add_argument('--disable-dev-shm-usage')
     driver = webdriver.Chrome(options=options)
     return driver
 
 def main():
-    args = parse_args()
-    fecha_inicio = datetime.strptime(args.start_date, "%Y-%m-%d").date()
-    fecha_fin_max = datetime.strptime(args.end_date, "%Y-%m-%d").date()
-    output_file = args.output
-    headless = not args.no_headless
+    parser = argparse.ArgumentParser(description="Extrae subastas del BOE en un rango de fechas.")
+    parser.add_argument("--fecha-inicio", default="2023-01-01", help="Fecha de inicio (YYYY-MM-DD)")
+    parser.add_argument("--fecha-fin", default="2023-03-31", help="Fecha de fin (YYYY-MM-DD)")
+    parser.add_argument("--output", default="subastas_2023.csv", help="Fichero CSV de salida")
+    parser.add_argument("--headless", action="store_true", help="Ejecutar Chrome en modo headless")
+    args = parser.parse_args()
 
     print("Iniciando script...")
-    driver = init_driver(headless=headless)
+    driver = init_driver(headless=args.headless)
     print("Driver iniciado.")
     try:
         resultados = []
 
+        fecha_inicio = date.fromisoformat(args.fecha_inicio)
+        fecha_fin_max = date.fromisoformat(args.fecha_fin)
         paso = timedelta(days=7)
 
         actual = fecha_inicio
@@ -116,7 +107,7 @@ def main():
             actual = fin_rango + timedelta(days=1)
 
         # 6) Al final, guardamos en CSV
-        guardar_csv(resultados, output_file)
+        guardar_csv(resultados, args.output)
 
     except Exception as e:
         logger.error(f"Error global: {e}")

@@ -1,3 +1,4 @@
+import argparse
 import os
 import csv
 import time
@@ -46,14 +47,19 @@ def init_child_logger(log_file):
 # ---------------------------
 URL_BUSQUEDA_AVANZADA = "https://subastas.boe.es/subastas_ava.php"
 
-def init_driver(headless=True):
+_headless_mode = True  # module-level flag, set by main()
+_output_csv = "subastas_2022.csv"  # module-level output filename, set by main()
+
+def init_driver(headless=None):
     """Inicializa el navegador con las opciones adecuadas (headless)."""
+    if headless is None:
+        headless = _headless_mode
     options = webdriver.ChromeOptions()
     options.add_argument('--start-maximized')
     if headless:
-        options.add_argument('--headless')
-        options.add_argument('--disable-gpu')
+        options.add_argument('--headless=new')
         options.add_argument('--no-sandbox')
+        options.add_argument('--disable-dev-shm-usage')
     driver = webdriver.Chrome(options=options)
     return driver
 
@@ -465,7 +471,7 @@ def process_auction_batch(args):
 
         if resultados:
             with csv_lock:
-                guardar_csv(resultados, output_file)
+                guardar_csv(resultados, _output_csv)
                 
         return resultados
 
@@ -491,15 +497,27 @@ def parse_args():
     return parser.parse_args()
 
 def main():
-    args = parse_args()
-    fecha_inicio = datetime.strptime(args.start_date, "%Y-%m-%d").date()
-    fecha_fin = datetime.strptime(args.end_date, "%Y-%m-%d").date()
-    output_file = args.output
+    parser = argparse.ArgumentParser(description="Extrae subastas del BOE en paralelo.")
+    parser.add_argument("--fecha-inicio", default="2022-01-01", help="Fecha de inicio (YYYY-MM-DD)")
+    parser.add_argument("--fecha-fin", default="2022-03-31", help="Fecha de fin (YYYY-MM-DD)")
+    parser.add_argument("--output", default="subastas_2022.csv", help="Fichero CSV de salida")
+    parser.add_argument("--headless", action="store_true",
+                        help="Ejecutar Chrome en modo headless (por defecto: activado)")
+    parser.add_argument("--no-headless", dest="headless", action="store_false",
+                        help="Desactivar modo headless")
+    args = parser.parse_args()
+
+    global _headless_mode, _output_csv
+    _headless_mode = args.headless
+    _output_csv = args.output
 
     # Configuración inicial
     directorio_actual = os.path.dirname(os.path.abspath(__file__))
     log_file = os.path.join(directorio_actual, "script_logs.log")
     setup_logging(log_file)
+
+    fecha_inicio = date.fromisoformat(args.fecha_inicio)
+    fecha_fin = date.fromisoformat(args.fecha_fin)
     
     actual = fecha_inicio
     while actual <= fecha_fin:

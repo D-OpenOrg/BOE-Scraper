@@ -436,8 +436,14 @@ BOE-Scraper/
 ├── boescraper_v2.py           # Extractor mejorado (recomendado) · Improved scraper (recommended)
 ├── multi_scraper.py           # Extractor paralelo de alto rendimiento · High-performance parallel scraper
 ├── limpiar_csv_v2.py          # Utilidad de limpieza de datos · Data-cleaning utility
+<<<<<<< copilot/create-routing-sheet
 ├── upload_to_db.py            # Carga CSV en base de datos SQLite · Uploads CSV to SQLite database
 ├── dashboard.py               # Dashboard de visualización Streamlit · Streamlit visualization dashboard
+=======
+├── db_upload.py               # Carga de datos a SQLite · SQLite data uploader
+├── dashboard.py               # Dashboard de visualización (Streamlit) · Streamlit visualisation dashboard
+├── requirements.txt           # Dependencias fijadas · Pinned dependencies
+>>>>>>> main
 ├── Assignment_1.ipynb         # Análisis exploratorio con Jupyter · Exploratory analysis notebook
 ├── requirements.txt           # Dependencias fijadas · Pinned dependencies
 ├── tests/
@@ -446,6 +452,12 @@ BOE-Scraper/
 │   └── workflows/
 │       └── scraper.yml        # Workflow de GitHub Actions · GitHub Actions workflow
 ├── script_logs.log            # Log de ejecución (generado automáticamente) · Execution log (auto-generated)
+├── tests/                     # Suite de pruebas automáticas · Automated test suite
+│   ├── __init__.py
+│   └── test_utils.py
+├── .github/
+│   └── workflows/
+│       └── scraper.yml        # Workflow de GitHub Actions · GitHub Actions workflow
 ├── .gitignore                 # Excluye *.csv y *.log · Excludes *.csv and *.log
 └── README.md                  # Este fichero · This file
 ```

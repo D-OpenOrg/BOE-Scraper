@@ -1,3 +1,4 @@
+import argparse
 import time
 import logging
 import pandas as pd
@@ -19,18 +20,30 @@ logger = logging.getLogger(__name__)
 URL_BUSQUEDA_AVANZADA = "https://subastas.boe.es/subastas_ava.php"
 MAX_SUBASTAS = 10
 
-def init_driver():
+def init_driver(headless=False):
     options = webdriver.ChromeOptions()
     options.add_argument('--start-maximized')
+    if headless:
+        options.add_argument('--headless=new')
+        options.add_argument('--no-sandbox')
+        options.add_argument('--disable-dev-shm-usage')
     driver = webdriver.Chrome(options=options)
     return driver
 
 def main():
-    driver = init_driver()
+    parser = argparse.ArgumentParser(description="Extrae subastas del BOE con límite de resultados.")
+    parser.add_argument("--fecha-inicio", default="2024-12-01", help="Fecha de inicio (YYYY-MM-DD)")
+    parser.add_argument("--fecha-fin", default="2024-12-31", help="Fecha de fin (YYYY-MM-DD)")
+    parser.add_argument("--max-subastas", type=int, default=10, help="Número máximo de subastas a extraer")
+    parser.add_argument("--output", default="subastas_diciembre_2024.csv", help="Fichero CSV de salida")
+    parser.add_argument("--headless", action="store_true", help="Ejecutar Chrome en modo headless")
+    args = parser.parse_args()
+
+    driver = init_driver(headless=args.headless)
     try:
         resultados = []
-        fecha_inicio = date(2024, 11, 1)
-        fecha_fin_max = date(2024, 12, 31)
+        fecha_inicio = date.fromisoformat(args.fecha_inicio)
+        fecha_fin_max = date.fromisoformat(args.fecha_fin)
         paso = timedelta(days=7)
         actual = fecha_inicio
 
@@ -64,16 +77,16 @@ def main():
                 actual = fin_rango + timedelta(days=1)
                 continue
 
-            datos_semana = extraer_subastas_de_resultados(driver, MAX_SUBASTAS - len(resultados))
+            datos_semana = extraer_subastas_de_resultados(driver, args.max_subastas - len(resultados))
             resultados.extend(datos_semana)
 
-            if len(resultados) >= MAX_SUBASTAS:
+            if len(resultados) >= args.max_subastas:
                 logger.info(f"Subastas máximas alcanzadas: {len(resultados)}")
                 break
 
             actual = fin_rango + timedelta(days=1)
 
-        guardar_csv(resultados, "subastas_diciembre_2024.csv")
+        guardar_csv(resultados, args.output)
 
     except Exception as e:
         logger.error(f"Error global: {e}")
