@@ -2,9 +2,10 @@ import os
 import csv
 import time
 import logging
+import argparse
 import pandas as pd
 from math import ceil
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from selenium import webdriver
 from selenium.webdriver.common.by import By
@@ -17,7 +18,7 @@ from multiprocessing import Pool, Manager, current_process, cpu_count
 # ---------------------------
 # CONFIGURACIÓN DE LOGGING
 # ---------------------------
-logger = None
+logger = logging.getLogger(__name__)
 
 def setup_logging(log_file):
     """Configura y retorna un logger global."""
@@ -45,11 +46,14 @@ def init_child_logger(log_file):
 # ---------------------------
 URL_BUSQUEDA_AVANZADA = "https://subastas.boe.es/subastas_ava.php"
 
-def init_driver():
+def init_driver(headless=True):
     """Inicializa el navegador con las opciones adecuadas (headless)."""
     options = webdriver.ChromeOptions()
     options.add_argument('--start-maximized')
-    options.add_argument('--headless')
+    if headless:
+        options.add_argument('--headless')
+        options.add_argument('--disable-gpu')
+        options.add_argument('--no-sandbox')
     driver = webdriver.Chrome(options=options)
     return driver
 
@@ -424,6 +428,8 @@ def guardar_csv(data, nombre_csv):
 # ---------------------------
 def dividir_enlaces(enlaces, num_procesos):
     """Divide la lista de enlaces en grupos equilibrados."""
+    if not enlaces:
+        return []
     if num_procesos <= 0:
         num_procesos = 1
     tam_grupo = ceil(len(enlaces) / num_procesos)
@@ -434,7 +440,7 @@ def process_auction_batch(args):
     Procesa un lote de subastas.
     Muestra en consola el progreso por cada subasta en este proceso.
     """
-    enlaces, csv_lock = args
+    enlaces, csv_lock, output_file = args
     driver = init_driver()
     resultados = []
     total_enlaces = len(enlaces)
@@ -459,7 +465,7 @@ def process_auction_batch(args):
 
         if resultados:
             with csv_lock:
-                guardar_csv(resultados, "subastas_2022.csv")
+                guardar_csv(resultados, output_file)
                 
         return resultados
 
@@ -472,15 +478,28 @@ def process_auction_batch(args):
 # ---------------------------
 # FUNCIÓN PRINCIPAL
 # ---------------------------
+def parse_args():
+    parser = argparse.ArgumentParser(description="Extractor paralelo de alto rendimiento de subastas del BOE.")
+    parser.add_argument("--start-date", default="2022-01-01",
+                        help="Fecha de inicio del rango (YYYY-MM-DD). Por defecto: 2022-01-01")
+    parser.add_argument("--end-date", default="2022-03-31",
+                        help="Fecha de fin del rango (YYYY-MM-DD). Por defecto: 2022-03-31")
+    parser.add_argument("--output", default="subastas_2022.csv",
+                        help="Nombre del fichero CSV de salida. Por defecto: subastas_2022.csv")
+    parser.add_argument("--no-headless", action="store_true",
+                        help="Deshabilitar modo headless (muestra la ventana del navegador).")
+    return parser.parse_args()
+
 def main():
+    args = parse_args()
+    fecha_inicio = datetime.strptime(args.start_date, "%Y-%m-%d").date()
+    fecha_fin = datetime.strptime(args.end_date, "%Y-%m-%d").date()
+    output_file = args.output
+
     # Configuración inicial
     directorio_actual = os.path.dirname(os.path.abspath(__file__))
     log_file = os.path.join(directorio_actual, "script_logs.log")
     setup_logging(log_file)
-    
-    # Fechas a procesar
-    fecha_inicio = date(2022, 1, 1)
-    fecha_fin = date(2022, 3, 31)
     
     actual = fecha_inicio
     while actual <= fecha_fin:
@@ -496,7 +515,7 @@ def main():
             
             with Manager() as manager:
                 csv_lock = manager.Lock()
-                args = [(grupo, csv_lock) for grupo in grupos_enlaces]
+                batch_args = [(grupo, csv_lock, output_file) for grupo in grupos_enlaces]
                 
                 logger.info(f"Iniciando procesamiento paralelo con {num_procesos} procesos "
                             f"para {len(enlaces)} subastas")
@@ -506,7 +525,7 @@ def main():
                     initializer=init_child_logger,
                     initargs=(log_file,)
                 ) as pool:
-                    pool.map(process_auction_batch, args)
+                    pool.map(process_auction_batch, batch_args)
             
             logger.info(f"Completado procesamiento de semana {actual} - {fin_semana}")
         else:

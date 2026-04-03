@@ -1,9 +1,10 @@
+import argparse
 import time
 import logging
 import pandas as pd
 import os
 import csv
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from selenium import webdriver
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait, Select
@@ -28,33 +29,43 @@ logger = logging.getLogger(__name__)
 # URL de la búsqueda avanzada de subastas
 URL_BUSQUEDA_AVANZADA = "https://subastas.boe.es/subastas_ava.php"
 
-def init_driver():
+def parse_args():
+    parser = argparse.ArgumentParser(description="Extractor mejorado de subastas del BOE.")
+    parser.add_argument("--start-date", default="2023-01-01",
+                        help="Fecha de inicio del rango (YYYY-MM-DD). Por defecto: 2023-01-01")
+    parser.add_argument("--end-date", default="2023-03-31",
+                        help="Fecha de fin del rango (YYYY-MM-DD). Por defecto: 2023-03-31")
+    parser.add_argument("--output", default="subastas_2023.csv",
+                        help="Nombre del fichero CSV de salida. Por defecto: subastas_2023.csv")
+    parser.add_argument("--no-headless", action="store_true",
+                        help="Deshabilitar modo headless (muestra la ventana del navegador).")
+    return parser.parse_args()
+
+def init_driver(headless=True):
     """Inicializa el navegador con las opciones adecuadas."""
     options = webdriver.ChromeOptions()
     options.add_argument('--start-maximized')
+    if headless:
+        options.add_argument('--headless')
+        options.add_argument('--disable-gpu')
+        options.add_argument('--no-sandbox')
     driver = webdriver.Chrome(options=options)
     return driver
 
 def main():
+    args = parse_args()
+    fecha_inicio = datetime.strptime(args.start_date, "%Y-%m-%d").date()
+    fecha_fin_max = datetime.strptime(args.end_date, "%Y-%m-%d").date()
+    output_file = args.output
+    headless = not args.no_headless
+
     print("Iniciando script...")
-    driver = init_driver()
+    driver = init_driver(headless=headless)
     print("Driver iniciado.")
     try:
         resultados = []
 
-        # Recorremos meses de 2024 en intervalos semanales
-        # Modificar según necesidades (AITA)
-        ###################################
-        ###################################
-        ###################################
-        ###################################
-        fecha_inicio = date(2023, 1, 1)
-        fecha_fin_max = date(2023, 3, 31)
         paso = timedelta(days=7)
-        ###################################
-        ###################################
-        ###################################
-        ###################################
 
         actual = fecha_inicio
         while actual <= fecha_fin_max:
@@ -105,7 +116,7 @@ def main():
             actual = fin_rango + timedelta(days=1)
 
         # 6) Al final, guardamos en CSV
-        guardar_csv(resultados, "subastas_2023.csv")
+        guardar_csv(resultados, output_file)
 
     except Exception as e:
         logger.error(f"Error global: {e}")

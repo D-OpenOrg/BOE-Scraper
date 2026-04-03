@@ -1,8 +1,20 @@
+import argparse
 import pandas as pd
 import re
 
+def parse_args():
+    parser = argparse.ArgumentParser(description="Limpia y exporta a Excel el CSV generado por los extractores.")
+    parser.add_argument("--input", default="./subastas_boe_20250121_144641.csv",
+                        help="Ruta al fichero CSV de entrada.")
+    parser.add_argument("--output", default="./subastas_procesado.xlsx",
+                        help="Ruta del fichero Excel de salida. Por defecto: ./subastas_procesado.xlsx")
+    return parser.parse_args()
+
+args = parse_args()
+
 # Ruta al CSV original
-file_path = './subastas_boe_20250121_144641.csv'
+file_path = args.input
+output_file = args.output
 
 # Leemos el CSV (ajusta encoding, separador, etc. según corresponda)
 data = pd.read_csv(file_path, encoding='utf-8', sep=';')
@@ -82,7 +94,6 @@ data.rename(columns=renombres, inplace=True)
 # -------------------------------------
 # 7. Guardar en Excel
 # -------------------------------------
-output_file = './subastas_procesado.xlsx'
 data.to_excel(output_file, index=False)
 
 print(f"\nArchivo procesado y guardado en: {output_file}")

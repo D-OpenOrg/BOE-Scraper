@@ -1,9 +1,10 @@
+import argparse
 import time
 import logging
 import pandas as pd
 import os
 import csv
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from selenium import webdriver
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait, Select
@@ -17,20 +18,42 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 URL_BUSQUEDA_AVANZADA = "https://subastas.boe.es/subastas_ava.php"
-MAX_SUBASTAS = 10
 
-def init_driver():
+def parse_args():
+    parser = argparse.ArgumentParser(description="Extractor básico de subastas del BOE con límite.")
+    parser.add_argument("--start-date", default="2024-12-01",
+                        help="Fecha de inicio del rango (YYYY-MM-DD). Por defecto: 2024-12-01")
+    parser.add_argument("--end-date", default="2024-12-31",
+                        help="Fecha de fin del rango (YYYY-MM-DD). Por defecto: 2024-12-31")
+    parser.add_argument("--max-auctions", type=int, default=10,
+                        help="Número máximo de subastas a extraer. Por defecto: 10")
+    parser.add_argument("--output", default="subastas_diciembre_2024.csv",
+                        help="Nombre del fichero CSV de salida. Por defecto: subastas_diciembre_2024.csv")
+    parser.add_argument("--no-headless", action="store_true",
+                        help="Deshabilitar modo headless (muestra la ventana del navegador).")
+    return parser.parse_args()
+
+def init_driver(headless=True):
     options = webdriver.ChromeOptions()
     options.add_argument('--start-maximized')
+    if headless:
+        options.add_argument('--headless')
+        options.add_argument('--disable-gpu')
+        options.add_argument('--no-sandbox')
     driver = webdriver.Chrome(options=options)
     return driver
 
 def main():
-    driver = init_driver()
+    args = parse_args()
+    fecha_inicio = datetime.strptime(args.start_date, "%Y-%m-%d").date()
+    fecha_fin_max = datetime.strptime(args.end_date, "%Y-%m-%d").date()
+    max_subastas = args.max_auctions
+    output_file = args.output
+    headless = not args.no_headless
+
+    driver = init_driver(headless=headless)
     try:
         resultados = []
-        fecha_inicio = date(2024, 12, 1)
-        fecha_fin_max = date(2024, 12, 31)
         paso = timedelta(days=7)
         actual = fecha_inicio
 
@@ -64,16 +87,16 @@ def main():
                 actual = fin_rango + timedelta(days=1)
                 continue
 
-            datos_semana = extraer_subastas_de_resultados(driver, MAX_SUBASTAS - len(resultados))
+            datos_semana = extraer_subastas_de_resultados(driver, max_subastas - len(resultados))
             resultados.extend(datos_semana)
 
-            if len(resultados) >= MAX_SUBASTAS:
+            if len(resultados) >= max_subastas:
                 logger.info(f"Subastas máximas alcanzadas: {len(resultados)}")
                 break
 
             actual = fin_rango + timedelta(days=1)
 
-        guardar_csv(resultados, "subastas_diciembre_2024.csv")
+        guardar_csv(resultados, output_file)
 
     except Exception as e:
         logger.error(f"Error global: {e}")
