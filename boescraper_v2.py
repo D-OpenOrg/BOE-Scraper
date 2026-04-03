@@ -4,7 +4,7 @@ import logging
 import pandas as pd
 import os
 import csv
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from selenium import webdriver
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait, Select

@@ -4,7 +4,7 @@ import logging
 import pandas as pd
 import os
 import csv
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from selenium import webdriver
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait, Select
@@ -18,7 +18,6 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 URL_BUSQUEDA_AVANZADA = "https://subastas.boe.es/subastas_ava.php"
-MAX_SUBASTAS = 10
 
 def init_driver(headless=False):
     options = webdriver.ChromeOptions()
