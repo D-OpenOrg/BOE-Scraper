@@ -1,3 +1,4 @@
+import argparse
 import os
 import csv
 import time
@@ -45,11 +46,19 @@ def init_child_logger(log_file):
 # ---------------------------
 URL_BUSQUEDA_AVANZADA = "https://subastas.boe.es/subastas_ava.php"
 
-def init_driver():
+_headless_mode = True  # module-level flag, set by main()
+_output_csv = "subastas_2022.csv"  # module-level output filename, set by main()
+
+def init_driver(headless=None):
     """Inicializa el navegador con las opciones adecuadas (headless)."""
+    if headless is None:
+        headless = _headless_mode
     options = webdriver.ChromeOptions()
     options.add_argument('--start-maximized')
-    options.add_argument('--headless')
+    if headless:
+        options.add_argument('--headless=new')
+        options.add_argument('--no-sandbox')
+        options.add_argument('--disable-dev-shm-usage')
     driver = webdriver.Chrome(options=options)
     return driver
 
@@ -424,6 +433,8 @@ def guardar_csv(data, nombre_csv):
 # ---------------------------
 def dividir_enlaces(enlaces, num_procesos):
     """Divide la lista de enlaces en grupos equilibrados."""
+    if not enlaces:
+        return []
     if num_procesos <= 0:
         num_procesos = 1
     tam_grupo = ceil(len(enlaces) / num_procesos)
@@ -459,7 +470,7 @@ def process_auction_batch(args):
 
         if resultados:
             with csv_lock:
-                guardar_csv(resultados, "subastas_2022.csv")
+                guardar_csv(resultados, _output_csv)
                 
         return resultados
 
@@ -473,14 +484,27 @@ def process_auction_batch(args):
 # FUNCIÓN PRINCIPAL
 # ---------------------------
 def main():
+    parser = argparse.ArgumentParser(description="Extrae subastas del BOE en paralelo.")
+    parser.add_argument("--fecha-inicio", default="2022-01-01", help="Fecha de inicio (YYYY-MM-DD)")
+    parser.add_argument("--fecha-fin", default="2022-03-31", help="Fecha de fin (YYYY-MM-DD)")
+    parser.add_argument("--output", default="subastas_2022.csv", help="Fichero CSV de salida")
+    parser.add_argument("--headless", action="store_true",
+                        help="Ejecutar Chrome en modo headless (por defecto: activado)")
+    parser.add_argument("--no-headless", dest="headless", action="store_false",
+                        help="Desactivar modo headless")
+    args = parser.parse_args()
+
+    global _headless_mode, _output_csv
+    _headless_mode = args.headless
+    _output_csv = args.output
+
     # Configuración inicial
     directorio_actual = os.path.dirname(os.path.abspath(__file__))
     log_file = os.path.join(directorio_actual, "script_logs.log")
     setup_logging(log_file)
-    
-    # Fechas a procesar
-    fecha_inicio = date(2022, 1, 1)
-    fecha_fin = date(2022, 3, 31)
+
+    fecha_inicio = date.fromisoformat(args.fecha_inicio)
+    fecha_fin = date.fromisoformat(args.fecha_fin)
     
     actual = fecha_inicio
     while actual <= fecha_fin:

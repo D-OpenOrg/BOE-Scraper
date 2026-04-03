@@ -1,0 +1,72 @@
+name: BOE Scraper — Scheduled Run
+
+on:
+  schedule:
+    # Run every Monday at 06:00 UTC
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      fecha_inicio:
+        description: "Start date (YYYY-MM-DD)"
+        required: false
+        default: ""
+      fecha_fin:
+        description: "End date (YYYY-MM-DD)"
+        required: false
+        default: ""
+      headless:
+        description: "Run Chrome in headless mode"
+        required: false
+        default: "true"
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Install Google Chrome
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y google-chrome-stable
+
+      - name: Set date range
+        id: dates
+        run: |
+          if [ -n "${{ github.event.inputs.fecha_inicio }}" ]; then
+            echo "FECHA_INICIO=${{ github.event.inputs.fecha_inicio }}" >> $GITHUB_ENV
+          else
+            echo "FECHA_INICIO=$(date -d 'last monday' '+%Y-%m-%d')" >> $GITHUB_ENV
+          fi
+          if [ -n "${{ github.event.inputs.fecha_fin }}" ]; then
+            echo "FECHA_FIN=${{ github.event.inputs.fecha_fin }}" >> $GITHUB_ENV
+          else
+            echo "FECHA_FIN=$(date '+%Y-%m-%d')" >> $GITHUB_ENV
+          fi
+
+      - name: Run scraper
+        run: |
+          python boescraper_v2.py \
+            --fecha-inicio "$FECHA_INICIO" \
+            --fecha-fin "$FECHA_FIN" \
+            --headless
+
+      - name: Upload CSV artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: subastas-${{ env.FECHA_INICIO }}-${{ env.FECHA_FIN }}
+          path: "*.csv"
+          if-no-files-found: warn
+          retention-days: 90

@@ -29,7 +29,6 @@
 | [Configuración](#-configuración--configuration) | [Configuration](#-configuración--configuration) |
 | [Salida / Output](#-salida--output) | [Output](#-salida--output) |
 | [Estructura del proyecto](#-estructura-del-proyecto--project-structure) | [Project structure](#-estructura-del-proyecto--project-structure) |
-| [Hoja de ruta](#-hoja-de-ruta--roadmap) | [Roadmap](#-hoja-de-ruta--roadmap) |
 | [Contribuciones](#-contribuciones--contributing) | [Contributing](#-contribuciones--contributing) |
 | [Licencia](#-licencia--license) | [License](#-licencia--license) |
 
@@ -132,7 +131,7 @@ cd BOE-Scraper
 
 **2. Instala las dependencias**
 ```bash
-pip install selenium pandas openpyxl
+pip install -r requirements.txt
 ```
 
 **3. Ejecuta el extractor**
@@ -158,7 +157,7 @@ cd BOE-Scraper
 
 **2. Install dependencies**
 ```bash
-pip install selenium pandas openpyxl
+pip install -r requirements.txt
 ```
 
 **3. Run the scraper**
@@ -393,46 +392,20 @@ BOE-Scraper/
 ├── boescraper_v2.py           # Extractor mejorado (recomendado) · Improved scraper (recommended)
 ├── multi_scraper.py           # Extractor paralelo de alto rendimiento · High-performance parallel scraper
 ├── limpiar_csv_v2.py          # Utilidad de limpieza de datos · Data-cleaning utility
+├── db_upload.py               # Carga de datos a SQLite · SQLite data uploader
+├── dashboard.py               # Dashboard de visualización (Streamlit) · Streamlit visualisation dashboard
+├── requirements.txt           # Dependencias fijadas · Pinned dependencies
 ├── Assignment_1.ipynb         # Análisis exploratorio con Jupyter · Exploratory analysis notebook
 ├── script_logs.log            # Log de ejecución (generado automáticamente) · Execution log (auto-generated)
+├── tests/                     # Suite de pruebas automáticas · Automated test suite
+│   ├── __init__.py
+│   └── test_utils.py
+├── .github/
+│   └── workflows/
+│       └── scraper.yml        # Workflow de GitHub Actions · GitHub Actions workflow
 ├── .gitignore                 # Excluye *.csv y *.log · Excludes *.csv and *.log
 └── README.md                  # Este fichero · This file
 ```
-
----
-
-## 🗺️ Hoja de ruta · Roadmap
-
-<table>
-<tr>
-<td width="50%" valign="top">
-
-### 🇪🇸 Hoja de ruta
-
-- [ ] Añadir `requirements.txt` con dependencias fijadas
-- [ ] Pasar configuración a argumentos CLI (argparse) o fichero `.env`
-- [ ] Soporte para headless Chrome por defecto en todos los scripts
-- [ ] Suite de pruebas automáticas (pytest)
-- [ ] Workflow de GitHub Actions para ejecuciones programadas
-- [ ] Subida automática de datos a base de datos o Google Sheets
-- [ ] Dashboard de visualización (Streamlit / Dash)
-
-</td>
-<td width="50%" valign="top">
-
-### 🇬🇧 Roadmap
-
-- [ ] Add `requirements.txt` with pinned dependencies
-- [ ] Move configuration to CLI arguments (argparse) or a `.env` file
-- [ ] Default headless Chrome support across all scripts
-- [ ] Automated test suite (pytest)
-- [ ] GitHub Actions workflow for scheduled runs
-- [ ] Automatic data upload to a database or Google Sheets
-- [ ] Visualization dashboard (Streamlit / Dash)
-
-</td>
-</tr>
-</table>
 
 ---
 
