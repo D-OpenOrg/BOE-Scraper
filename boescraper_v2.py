@@ -1,3 +1,4 @@
+import argparse
 import time
 import logging
 import pandas as pd
@@ -28,33 +29,34 @@ logger = logging.getLogger(__name__)
 # URL de la búsqueda avanzada de subastas
 URL_BUSQUEDA_AVANZADA = "https://subastas.boe.es/subastas_ava.php"
 
-def init_driver():
+def init_driver(headless=False):
     """Inicializa el navegador con las opciones adecuadas."""
     options = webdriver.ChromeOptions()
     options.add_argument('--start-maximized')
+    if headless:
+        options.add_argument('--headless=new')
+        options.add_argument('--no-sandbox')
+        options.add_argument('--disable-dev-shm-usage')
     driver = webdriver.Chrome(options=options)
     return driver
 
 def main():
+    parser = argparse.ArgumentParser(description="Extrae subastas del BOE en un rango de fechas.")
+    parser.add_argument("--fecha-inicio", default="2023-01-01", help="Fecha de inicio (YYYY-MM-DD)")
+    parser.add_argument("--fecha-fin", default="2023-03-31", help="Fecha de fin (YYYY-MM-DD)")
+    parser.add_argument("--output", default="subastas_2023.csv", help="Fichero CSV de salida")
+    parser.add_argument("--headless", action="store_true", help="Ejecutar Chrome en modo headless")
+    args = parser.parse_args()
+
     print("Iniciando script...")
-    driver = init_driver()
+    driver = init_driver(headless=args.headless)
     print("Driver iniciado.")
     try:
         resultados = []
 
-        # Recorremos meses de 2024 en intervalos semanales
-        # Modificar según necesidades (AITA)
-        ###################################
-        ###################################
-        ###################################
-        ###################################
-        fecha_inicio = date(2023, 1, 1)
-        fecha_fin_max = date(2023, 3, 31)
+        fecha_inicio = date.fromisoformat(args.fecha_inicio)
+        fecha_fin_max = date.fromisoformat(args.fecha_fin)
         paso = timedelta(days=7)
-        ###################################
-        ###################################
-        ###################################
-        ###################################
 
         actual = fecha_inicio
         while actual <= fecha_fin_max:
@@ -105,7 +107,7 @@ def main():
             actual = fin_rango + timedelta(days=1)
 
         # 6) Al final, guardamos en CSV
-        guardar_csv(resultados, "subastas_2023.csv")
+        guardar_csv(resultados, args.output)
 
     except Exception as e:
         logger.error(f"Error global: {e}")
